@@ -1,0 +1,14 @@
+.env
+.vs/
+**/bin/
+**/obj/
+frontend/node_modules/
+frontend/dist/
+*.user
+*.suo
+.DS_Store
+
+# Firebase Admin private keys
+secrets/firebase-service-account.json
+**/*firebase-service-account*.json
+!secrets/firebase-service-account.example.json

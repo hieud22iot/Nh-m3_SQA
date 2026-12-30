@@ -1,0 +1,226 @@
+name: biensovn-complete
+
+x-common-service: &common-service
+  restart: unless-stopped
+  depends_on:
+    sqlserver:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+
+x-jwt-env: &jwt-env
+  Jwt__Secret: ${JWT_SECRET:-BienSoVN_DEMO_JWT_SECRET_2026_CHANGE_ME_123456789}
+  Jwt__Issuer: biensovn
+  Jwt__Audience: biensovn-clients
+
+x-rabbit-env: &rabbit-env
+  RabbitMq__HostName: rabbitmq
+  RabbitMq__Exchange: auction.events
+  RabbitMq__UserName: ${RABBITMQ_USER:-auction}
+  RabbitMq__Password: ${RABBITMQ_PASS:-AuctionMq@2026}
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: biensovn-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:-BienSoVN@2026!}
+    ports:
+      - "11433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/1433'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: biensovn-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-auction}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-AuctionMq@2026}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    container_name: biensovn-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  auth-service:
+    <<: *common-service
+    build:
+      context: .
+      dockerfile: src/AuthService/Dockerfile
+    volumes:
+      - ./secrets/firebase-service-account.json:/run/secrets/firebase-service-account.json:ro
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__Default: Server=sqlserver,1433;Database=AuthDB;User Id=sa;Password=${SA_PASSWORD:-BienSoVN@2026!};TrustServerCertificate=True;MultipleActiveResultSets=true
+      <<: [*jwt-env, *rabbit-env]
+      SeedAdmin__Name: Quản trị viên
+      SeedAdmin__Email: ${ADMIN_EMAIL:-admin@bienso.vn}
+      SeedAdmin__Password: ${ADMIN_PASSWORD:-Admin@123456}
+      SeedAdmin__Phone: ${ADMIN_PHONE:-+84900000001}
+      SeedBidder__Name: Người đấu giá demo
+      SeedBidder__Email: ${BIDDER_EMAIL:-bidder1@bienso.vn}
+      SeedBidder__Password: ${BIDDER_PASSWORD:-Bidder@123456}
+      SeedBidder__Phone: ${BIDDER_PHONE:-+84900000002}
+      # Firebase Authentication (Google + Phone OTP). Disabled by default so the
+      # project still runs immediately with local accounts and Mock OTP.
+      Firebase__Enabled: ${FIREBASE_ENABLED:-false}
+      Firebase__GoogleEnabled: ${FIREBASE_GOOGLE_ENABLED:-true}
+      Firebase__PhoneEnabled: ${FIREBASE_PHONE_ENABLED:-true}
+      Firebase__ProjectId: ${FIREBASE_PROJECT_ID:-}
+      Firebase__CredentialPath: ${FIREBASE_CREDENTIAL_PATH:-/run/secrets/firebase-service-account.json}
+      Firebase__UseEmulator: ${FIREBASE_USE_EMULATOR:-false}
+      Firebase__EmulatorHost: ${FIREBASE_EMULATOR_HOST:-host.docker.internal:9099}
+      Firebase__WebApiKey: ${FIREBASE_WEB_API_KEY:-}
+      Firebase__WebAuthDomain: ${FIREBASE_WEB_AUTH_DOMAIN:-}
+      Firebase__WebAppId: ${FIREBASE_WEB_APP_ID:-}
+      Firebase__WebMessagingSenderId: ${FIREBASE_WEB_MESSAGING_SENDER_ID:-}
+      Firebase__WebStorageBucket: ${FIREBASE_WEB_STORAGE_BUCKET:-}
+      Firebase__WebEmulatorUrl: ${FIREBASE_WEB_EMULATOR_URL:-http://127.0.0.1:9099}
+
+      # Legacy providers kept as a fallback/demo mode.
+      GoogleAuth__Enabled: ${GOOGLE_AUTH_ENABLED:-false}
+      GoogleAuth__ClientId: ${GOOGLE_CLIENT_ID:-}
+      PhoneOtp__Enabled: ${PHONE_OTP_ENABLED:-true}
+      PhoneOtp__Mode: ${PHONE_OTP_MODE:-Mock}
+      PhoneOtp__ExposeDemoCode: ${PHONE_OTP_EXPOSE_DEMO_CODE:-true}
+      PhoneOtp__ExpirationMinutes: ${PHONE_OTP_EXPIRATION_MINUTES:-5}
+      PhoneOtp__TwilioAccountSid: ${TWILIO_ACCOUNT_SID:-}
+      PhoneOtp__TwilioAuthToken: ${TWILIO_AUTH_TOKEN:-}
+      PhoneOtp__TwilioVerifyServiceSid: ${TWILIO_VERIFY_SERVICE_SID:-}
+      RegistrationVerification__ExpirationMinutes: ${REGISTRATION_OTP_EXPIRATION_MINUTES:-5}
+      RegistrationVerification__ResendCooldownSeconds: ${REGISTRATION_OTP_RESEND_COOLDOWN_SECONDS:-60}
+      RegistrationVerification__MaxAttempts: ${REGISTRATION_OTP_MAX_ATTEMPTS:-5}
+      RegistrationVerification__ExposeDemoCodes: ${REGISTRATION_OTP_EXPOSE_DEMO_CODES:-true}
+      InternalApi__Key: ${INTERNAL_API_KEY:-BienSoVN_Internal_2026_ChangeMe}
+
+  auction-service:
+    <<: *common-service
+    build:
+      context: .
+      dockerfile: src/AuctionService/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: Server=sqlserver,1433;Database=AuctionDB;User Id=sa;Password=${SA_PASSWORD:-BienSoVN@2026!};TrustServerCertificate=True;MultipleActiveResultSets=true
+      <<: [*jwt-env, *rabbit-env]
+
+  bidding-service:
+    <<: *common-service
+    build:
+      context: .
+      dockerfile: src/BiddingService/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: Server=sqlserver,1433;Database=BiddingDB;User Id=sa;Password=${SA_PASSWORD:-BienSoVN@2026!};TrustServerCertificate=True;MultipleActiveResultSets=true
+      Redis__ConnectionString: redis:6379
+      <<: [*jwt-env, *rabbit-env]
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  payment-service:
+    <<: *common-service
+    build:
+      context: .
+      dockerfile: src/PaymentService/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: Server=sqlserver,1433;Database=PaymentDB;User Id=sa;Password=${SA_PASSWORD:-BienSoVN@2026!};TrustServerCertificate=True;MultipleActiveResultSets=true
+      <<: [*jwt-env, *rabbit-env]
+
+  notification-service:
+    <<: *common-service
+    build:
+      context: .
+      dockerfile: src/NotificationService/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: Server=sqlserver,1433;Database=NotificationDB;User Id=sa;Password=${SA_PASSWORD:-BienSoVN@2026!};TrustServerCertificate=True;MultipleActiveResultSets=true
+      <<: [*jwt-env, *rabbit-env]
+      Email__Enabled: ${EMAIL_ENABLED:-true}
+      Email__Mode: ${EMAIL_MODE:-Log}
+      Email__Host: ${EMAIL_HOST:-smtp.gmail.com}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__EnableSsl: ${EMAIL_ENABLE_SSL:-true}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-biensovn.demo@gmail.com}
+      Email__FromName: ${EMAIL_FROM_NAME:-BIỂN SỐ VN}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_APP_PASSWORD:-}
+      AuthService__BaseUrl: http://auth-service:8080
+      AuthService__InternalKey: ${INTERNAL_API_KEY:-BienSoVN_Internal_2026_ChangeMe}
+
+  report-service:
+    <<: *common-service
+    build:
+      context: .
+      dockerfile: src/ReportService/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: Server=sqlserver,1433;Database=ReportDB;User Id=sa;Password=${SA_PASSWORD:-BienSoVN@2026!};TrustServerCertificate=True;MultipleActiveResultSets=true
+      <<: [*jwt-env, *rabbit-env]
+
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: biensovn-gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-8081}:8080"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - auth-service
+      - auction-service
+      - bidding-service
+      - payment-service
+      - notification-service
+      - report-service
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
+    container_name: biensovn-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - gateway
+
+volumes:
+  sqlserver-data:
+  rabbitmq-data:
+  redis-data:

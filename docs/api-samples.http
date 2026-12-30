@@ -1,0 +1,193 @@
+@base = http://localhost:8081/api
+@adminToken = PASTE_ADMIN_TOKEN
+@bidderToken = PASTE_BIDDER_TOKEN
+@auctionId = PASTE_AUCTION_ID
+
+### Login admin
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@bienso.vn",
+  "password": "Admin@123456"
+}
+
+### Login bidder
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "bidder1@bienso.vn",
+  "password": "Bidder@123456"
+}
+
+### Danh sách phiên công khai
+GET {{base}}/auctions
+
+### Tạo phiên - Admin
+POST {{base}}/auctions
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "plateNumber": "30K-999.99",
+  "provinceCode": "30",
+  "vehicleType": "Ô tô",
+  "description": "Phiên demo API",
+  "registrationStartTime": "2030-01-01T09:00:00Z",
+  "registrationEndTime": "2030-01-01T09:50:00Z",
+  "startTime": "2030-01-01T10:00:00Z",
+  "endTime": "2030-01-01T10:10:00Z",
+  "startingPrice": 100000000,
+  "stepPrice": 5000000,
+  "depositAmount": 20000000,
+  "publish": true
+}
+
+### Đăng ký phiên - Bidder
+POST {{base}}/auctions/{{auctionId}}/registrations
+Authorization: Bearer {{bidderToken}}
+
+### Xác nhận tiền đặt trước - Bidder
+POST {{base}}/payments/deposits/{{auctionId}}/confirm
+Authorization: Bearer {{bidderToken}}
+
+### Đặt giá
+POST {{base}}/bids
+Authorization: Bearer {{bidderToken}}
+X-Idempotency-Key: demo-bid-001
+Content-Type: application/json
+
+{
+  "auctionId": "{{auctionId}}",
+  "bidAmount": 105000000
+}
+
+### Trạng thái realtime hiện tại
+GET {{base}}/bids/auctions/{{auctionId}}/state
+
+### Lịch sử giá công khai
+GET {{base}}/bids/auctions/{{auctionId}}/history
+
+### Thông báo cá nhân
+GET {{base}}/notifications/me
+Authorization: Bearer {{bidderToken}}
+
+### Cấu hình phương thức đăng nhập
+GET {{base}}/auth/config
+
+### Google Sign-In - credential lấy từ Google Identity Services
+POST {{base}}/auth/google
+Content-Type: application/json
+
+{
+  "credential": "GOOGLE_ID_TOKEN"
+}
+
+### Yêu cầu OTP điện thoại
+POST {{base}}/auth/phone/request-otp
+Content-Type: application/json
+
+{
+  "phoneNumber": "0901234567"
+}
+
+### Xác minh OTP và tạo/đăng nhập tài khoản
+POST {{base}}/auth/phone/verify-otp
+Content-Type: application/json
+
+{
+  "phoneNumber": "0901234567",
+  "code": "123456",
+  "fullName": "Nguyễn Văn A",
+  "email": "nguyenvana@gmail.com"
+}
+
+### Lịch sử email - Admin
+GET {{base}}/notifications/admin/emails
+Authorization: Bearer {{adminToken}}
+
+### Firebase runtime config
+GET http://localhost:8081/api/auth/config
+
+### Exchange Firebase ID token for BIỂN SỐ VN JWT
+POST http://localhost:8081/api/auth/firebase
+Content-Type: application/json
+
+{
+  "idToken": "PASTE_FIREBASE_ID_TOKEN_HERE",
+  "fullName": "Nguyễn Văn A",
+  "email": "contact@example.com"
+}
+
+### Bắt đầu đăng ký xác thực kép
+POST {{base}}/auth/registration/start
+Content-Type: application/json
+
+{
+  "fullName": "Nguyễn Văn A",
+  "email": "nguyenvana@example.com",
+  "phoneNumber": "0901234567",
+  "password": "Strong@123",
+  "acceptedTerms": true,
+  "phoneProvider": "Server"
+}
+
+### Xác thực đồng thời email OTP + phone OTP
+@registrationId = PASTE_REGISTRATION_ID
+POST {{base}}/auth/registration/verify
+Content-Type: application/json
+
+{
+  "registrationId": "{{registrationId}}",
+  "emailCode": "123456",
+  "phoneCode": "654321"
+}
+
+### Gửi lại email OTP đăng ký
+POST {{base}}/auth/registration/{{registrationId}}/resend
+Content-Type: application/json
+
+{
+  "channel": "email"
+}
+
+### Yêu cầu đặt lại mật khẩu
+POST {{base}}/auth/password/forgot
+Content-Type: application/json
+
+{
+  "email": "bidder1@bienso.vn"
+}
+
+### Đặt lại mật khẩu
+@challengeId = PASTE_CHALLENGE_ID
+POST {{base}}/auth/password/reset
+Content-Type: application/json
+
+{
+  "challengeId": "{{challengeId}}",
+  "code": "123456",
+  "newPassword": "NewStrong@123"
+}
+
+### Dashboard analytics
+GET {{base}}/reports/dashboard/analytics?days=14
+
+### Chi tiết user - Admin
+@userId = PASTE_USER_ID
+GET {{base}}/auth/admin/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+
+### Thu hồi phiên đăng nhập - Admin
+POST {{base}}/auth/admin/users/{{userId}}/revoke-sessions
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reason": "Phát hiện đăng nhập bất thường"
+}
+
+### Nhật ký quản trị
+GET {{base}}/auth/admin/audit-logs?page=1&pageSize=25
+Authorization: Bearer {{adminToken}}

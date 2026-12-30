@@ -1,0 +1,4 @@
+services:
+  auth-service:
+    volumes:
+      - ./secrets/firebase-service-account.json:/run/secrets/firebase-service-account.json:ro

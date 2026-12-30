@@ -1,0 +1,35 @@
+BIỂN SỐ VN - COMPLETE FINAL STABLE
+===================================
+
+1. Mở Docker Desktop.
+
+2. Tại thư mục project, chạy sạch lần đầu:
+   docker compose down -v --remove-orphans
+   docker compose up -d --build
+
+3. Mở:
+   Website:  http://localhost:3000
+   Gateway:  http://localhost:8081
+   RabbitMQ: http://localhost:15672
+
+4. Tài khoản demo:
+   Admin:  admin@bienso.vn / Admin@123456
+   Bidder: bidder1@bienso.vn / Bidder@123456
+
+5. OTP demo:
+   - Đăng ký hoặc đăng nhập bằng số điện thoại.
+   - Mã OTP xuất hiện trên giao diện trong khung CHẾ ĐỘ DEMO.
+
+6. Email demo:
+   docker compose logs -f notification-service
+
+7. Kiểm tra lỗi:
+   docker compose ps
+   docker compose logs --tail=200 auth-service
+   docker compose logs --tail=200 gateway
+
+8. Máy khác cùng Wi-Fi truy cập:
+   http://IP-MAY-CHAY-DOCKER:3000
+   Xem docs/LAN_ACCESS.md.
+
+LƯU Ý: File .env đi kèm chỉ dành cho demo local. Đổi toàn bộ secret trước khi triển khai công khai.
